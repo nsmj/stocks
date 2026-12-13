@@ -25,6 +25,7 @@ builder.Services.AddScoped<ICalcularPrejuizoAcumuladoUseCase, CalcularPrejuizoAc
 builder.Services.AddScoped<IPosicaoFimAnoQuery, PosicaoFimAnoQuery>();
 builder.Services.AddScoped<IEstrategiaImportacaoFactory, EstrategiaImportacaoFactory>();
 builder.Services.AddScoped<IImportarArquivosUseCase, ImportarArquivosUseCase>();
+builder.Services.AddScoped<IImportDatabaseResetter, ImportDatabaseResetter>();
 builder.Services.AddScoped<ICalcularResultadosUseCase, CalcularResultadosUseCase>();
 
 builder.Services.AddKeyedScoped<IOperacaoListable, SwingTrade>("SwingTrade");

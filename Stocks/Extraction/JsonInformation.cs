@@ -21,7 +21,7 @@ public class JsonInformation(BancoContext db)
             {
                 foreach (Evento evento in jf.Eventos)
                 {
-                    evento.CompletarCamposAsync(db);
+                    await evento.CompletarCamposAsync(db);
                     eventos.Add(evento);
                 }
             }
@@ -30,7 +30,7 @@ public class JsonInformation(BancoContext db)
             {
                 foreach (Operacao operacao in jf.Operacoes)
                 {
-                    operacao.CompletarCamposAsync(db);
+                    await operacao.CompletarCamposAsync(db);
                     operacoes.Add(operacao);
                 }
             }

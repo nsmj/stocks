@@ -1,9 +1,10 @@
 using Stocks.Data;
 using Stocks.Extraction;
+using System.Text.Json;
 
 namespace Stocks.Tests;
 
-public class JsonInformationTest
+public class JsonInformationTest : IDisposable
 {
     protected BancoContext Db { get; }
     protected NotaNegociacao? NotaCorretagem { get; set; }
@@ -12,6 +13,8 @@ public class JsonInformationTest
     {
         Db = Utils.GetDbContext();
     }
+
+    public void Dispose() => Db.Dispose();
 
     [Fact]
     public async Task ExtrairEventosArquivoJson()
@@ -48,5 +51,47 @@ public class JsonInformationTest
         Assert.Equal("JHSF3", operacao.Ativo.Codigo);
         Assert.Equal(1, operacao.Compra);
         Assert.Equal(8.91m, operacao.ValorTotal);
+    }
+
+    [Fact]
+    public async Task ExtrairArquivoJsonSemDadosRetornaColecoesVazias()
+    {
+        string arquivo = CriarArquivoTemporario("{}");
+
+        try
+        {
+            var dados = await new JsonInformation(Db).ExtrairDadosArquivoAsync(arquivo);
+
+            Assert.Empty(dados.Operacoes);
+            Assert.Empty(dados.Eventos);
+        }
+        finally
+        {
+            File.Delete(arquivo);
+        }
+    }
+
+    [Fact]
+    public async Task ExtrairArquivoJsonInvalidoLancaJsonException()
+    {
+        string arquivo = CriarArquivoTemporario("{");
+
+        try
+        {
+            await Assert.ThrowsAsync<JsonException>(() =>
+                new JsonInformation(Db).ExtrairDadosArquivoAsync(arquivo)
+            );
+        }
+        finally
+        {
+            File.Delete(arquivo);
+        }
+    }
+
+    private static string CriarArquivoTemporario(string conteudo)
+    {
+        string caminho = Path.GetTempFileName();
+        File.WriteAllText(caminho, conteudo);
+        return caminho;
     }
 }

@@ -8,36 +8,49 @@ namespace Stocks.Extraction;
 public class ImportarArquivosUseCase(
     IEstrategiaImportacaoFactory estrategiaFactory,
     ICalcularResultadosUseCase calcularResultadosUseCase,
-    IConfiguration configuration
+    IConfiguration configuration,
+    IImportDatabaseResetter databaseResetter
 ) : IImportarArquivosUseCase
 {
     public async Task ExecutarAsync(IFormFile arquivo)
     {
-        DbConnection.Reset();
+        databaseResetter.Reset();
+        string caminhoUpload = ObterCaminhoUpload();
+        string caminhoArquivo = await UploadArquivoAsync(arquivo, caminhoUpload);
+        string caminhoExtracao = Path.Combine(caminhoUpload, "ArquivosExtracao");
 
-        string caminhoUpload =
-            configuration["CaminhoUpload"]
+        await ProcessarImportacaoAsync(caminhoArquivo, caminhoExtracao);
+    }
+
+    private string ObterCaminhoUpload()
+    {
+        return configuration["CaminhoUpload"]
             ?? throw new ArgumentNullException(
                 "CaminhoUpload",
                 "Configuration value for 'CaminhoUpload' cannot be null."
             );
+    }
 
-        string caminhoArquivo = await UploadArquivoAsync(arquivo, caminhoUpload);
-        string pastaExtracao = "ArquivosExtracao";
-        string caminhoExtracao = Path.Combine(caminhoUpload, pastaExtracao);
+    private async Task ProcessarImportacaoAsync(string caminhoArquivo, string caminhoExtracao)
+    {
+        try
+        {
+            ExtrairZipSeNecessario(caminhoArquivo, caminhoExtracao);
+            await ExecutarEstrategiasAsync(caminhoExtracao, estrategiaFactory);
+            await calcularResultadosUseCase.ExecutarAsync();
+        }
+        finally
+        {
+            ExcluirArquivosTemporarios(caminhoArquivo, caminhoExtracao);
+        }
+    }
 
+    private static void ExtrairZipSeNecessario(string caminhoArquivo, string caminhoExtracao)
+    {
         if (Path.GetExtension(caminhoArquivo).Equals(".zip", StringComparison.OrdinalIgnoreCase))
         {
             ZipFile.ExtractToDirectory(caminhoArquivo, caminhoExtracao);
         }
-
-        // Detecta as pastas dentro da extração e executa as estratégias correspondentes
-        await ExecutarEstrategiasAsync(caminhoExtracao, estrategiaFactory);
-
-        await calcularResultadosUseCase.ExecutarAsync();
-
-        File.Delete(caminhoArquivo);
-        Directory.Delete(caminhoExtracao, true);
     }
 
     #region Métodos privados.
@@ -78,27 +91,45 @@ public class ImportarArquivosUseCase(
         }
 
         // Obtém todas as pastas dentro de ArquivosExtracao
-        string[] pastas = Directory.GetDirectories(caminhoExtracao);
         List<Task> tarefasImportacao = [];
 
-        foreach (var pastaCompleta in pastas)
+        foreach (string pastaCompleta in Directory.GetDirectories(caminhoExtracao))
         {
-            string nomePasta = Path.GetFileName(pastaCompleta);
-
-            // Verifica se existe uma estratégia para esta pasta
-            var estrategia = factory.CriarEstrategia(nomePasta);
-
-            if (estrategia is not null && Directory.Exists(pastaCompleta))
-            {
-                // Adiciona a tarefa de importação à lista
-                tarefasImportacao.Add(estrategia.ExecutarAsync(pastaCompleta));
-            }
+            AdicionarTarefaImportacao(pastaCompleta, factory, tarefasImportacao);
         }
 
         // Executa todas as estratégias em paralelo
         if (tarefasImportacao.Count > 0)
         {
             await Task.WhenAll(tarefasImportacao);
+        }
+    }
+
+    private static void AdicionarTarefaImportacao(
+        string pastaCompleta,
+        IEstrategiaImportacaoFactory factory,
+        List<Task> tarefasImportacao
+    )
+    {
+        string nomePasta = Path.GetFileName(pastaCompleta);
+        var estrategia = factory.CriarEstrategia(nomePasta);
+
+        if (estrategia is not null && Directory.Exists(pastaCompleta))
+        {
+            tarefasImportacao.Add(estrategia.ExecutarAsync(pastaCompleta));
+        }
+    }
+
+    private static void ExcluirArquivosTemporarios(string caminhoArquivo, string caminhoExtracao)
+    {
+        if (File.Exists(caminhoArquivo))
+        {
+            File.Delete(caminhoArquivo);
+        }
+
+        if (Directory.Exists(caminhoExtracao))
+        {
+            Directory.Delete(caminhoExtracao, true);
         }
     }
 

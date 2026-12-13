@@ -6,7 +6,7 @@ using Stocks.Tests.DadosTeste;
 
 namespace Stocks.Tests;
 
-public class NotaCorretagemTest
+public class NotaCorretagemTest : IDisposable
 {
     protected IConfigurationRoot Configuration { get; }
     protected BancoContext Db { get; }
@@ -19,6 +19,8 @@ public class NotaCorretagemTest
         Db = Utils.GetDbContext();
         PdfExtractor = new PdfExtractor();
     }
+
+    public void Dispose() => Db.Dispose();
 
     [Theory]
     [MemberData(
