@@ -41,6 +41,46 @@ public class ClearDadosTeste
                 0.73m,
                 0
             }, // Day trade.
+            {
+                Corretora,
+                "files_test/NotasCorretagem/Clear/20261215.pdf",
+                1,
+                26,
+                19.30m,
+                501.80m,
+                0.14m,
+                0
+            }, // Cotação unitária normal.
+            {
+                Corretora,
+                "files_test/NotasCorretagem/Clear/20261215.pdf",
+                0,
+                500,
+                0.1625m,
+                81.25m,
+                0.02m,
+                1
+            }, // Cotação por lote de 100 (exato).
+            {
+                Corretora,
+                "files_test/NotasCorretagem/Clear/20261215.pdf",
+                0,
+                50,
+                0.1665m,
+                8.32m,
+                0m,
+                2
+            }, // Cotação por lote de 100 (com arredondamento).
+            {
+                Corretora,
+                "files_test/NotasCorretagem/Clear/20261215.pdf",
+                0,
+                45,
+                0.1665m,
+                7.49m,
+                0m,
+                3
+            }, // Cotação por lote de 100 (com arredondamento).
         };
 
     public static TheoryData<

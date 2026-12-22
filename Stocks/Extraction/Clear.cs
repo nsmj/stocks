@@ -197,11 +197,21 @@ namespace Stocks.Extraction
                     operacao.TipoOperacao = db.TiposOperacao.Single(t => t.Nome == "Day Trade");
                 }
 
-                operacao.Quantidade = (int)Convert.ToDouble(dadosNota[posicaoTemporaria - 5]);
-                operacao.PrecoAtivo = Convert.ToDecimal(dadosNota[posicaoTemporaria - 4]);
-                operacao.ValorTotal =
-                    operacao.Quantidade.GetValueOrDefault()
-                    * operacao.PrecoAtivo.GetValueOrDefault();
+                var dataNota = ExtrairDataNotaCorretagem(dadosNota);
+
+                var quantidade = (int)Convert.ToDouble(dadosNota[posicaoTemporaria - 5]);
+                var precoNota = Convert.ToDecimal(dadosNota[posicaoTemporaria - 4]);
+                var valorOperacaoNota = Convert.ToDecimal(dadosNota[posicaoTemporaria - 3]);
+
+                var (precoUnitario, valorTotal) = ResolverPrecoEValorTotal(
+                    quantidade,
+                    precoNota,
+                    valorOperacaoNota
+                );
+
+                operacao.Quantidade = quantidade;
+                operacao.PrecoAtivo = precoUnitario;
+                operacao.ValorTotal = valorTotal;
 
                 if (operacao.Ativo.TipoAtivo.Nome == "FII")
                 {
@@ -223,6 +233,42 @@ namespace Stocks.Extraction
             //db.SaveChanges();
 
             return operacoes;
+        }
+
+        /// <summary>
+        /// Calcula o preço unitário e o valor total da operação, corrigindo cotações
+        /// informadas por lote (ex.: lote de 100 ações) com base no valor efetivo da nota.
+        /// </summary>
+        /// <example>
+        /// var (preco, total) = ResolverPrecoEValorTotal(500, 16.25m, 81.25m); // (0.1625m, 81.25m)
+        /// </example>
+        private static (decimal PrecoUnitario, decimal ValorTotal) ResolverPrecoEValorTotal(
+            int quantidade,
+            decimal precoNota,
+            decimal valorOperacaoNota
+        )
+        {
+            const decimal toleranciaCentavos = 0.01m;
+
+            if (quantidade <= 0)
+            {
+                return (precoNota, valorOperacaoNota);
+            }
+
+            var valorCalculado = quantidade * precoNota;
+
+            if (Math.Abs(valorCalculado - valorOperacaoNota) <= toleranciaCentavos)
+            {
+                return (precoNota, valorOperacaoNota);
+            }
+
+            // Alguns ativos (ex.: RAIZEN) são cotados por lote de 100 ações na nota.
+            if (Math.Abs((valorCalculado / 100m) - valorOperacaoNota) <= toleranciaCentavos)
+            {
+                return (precoNota / 100m, valorOperacaoNota);
+            }
+
+            return (valorOperacaoNota / quantidade, valorOperacaoNota);
         }
 
         /// <inheritdoc/>
